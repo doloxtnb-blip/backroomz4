@@ -1,0 +1,53 @@
+import { GoogleGenAI } from "@google/genai";
+
+export async function refinePrompt(selections: Record<string, string>) {
+  // Always create a fresh instance or use the best available key at call time
+  const apiKey = process.env.GEMINI_API_KEY || (process.env as any).API_KEY;
+  
+  if (!apiKey) {
+    return "CONFIG_REQUIRED";
+  }
+
+  const ai = new GoogleGenAI({ apiKey });
+
+  const selectionString = Object.entries(selections)
+    .map(([key, value]) => `${key}: ${value}`)
+    .join(', ');
+
+  const systemInstruction = `You are an expert in the "Uncanny Realism" method for AI video generation. 
+Your goal is to take a set of mundane scene variables and transform them into a highly detailed, technical prompt that prioritizes:
+1. "Amateur Eye" framing (accidental foreground blockages, slight tilts).
+2. "Technical Flaws" (VHS tracking errors, low bitrate artifacts, sensor noise).
+3. "The Linger" (awkward pauses after action).
+4. Continuous recording (no cuts).
+
+Avoid words like "epic", "stunning", or "cinematic". Use technical descriptions of 90s-2000s camera hardware and old magnetic tape quality.
+
+The prompt should follow this 8-point structure:
+1. Style (e.g., 1994 VHS, early digital mini-DV)
+2. Behavior (e.g., shaky cam, heavy breathing)
+3. Setting (the mundane factor)
+4. People (why they aren't acting)
+5. Tone (deeply unsettling or boring)
+6. Action (keep it mundane)
+7. Dialogue (messy, muffled)
+8. The Linger (extra dead air at the end)
+
+Output ONLY the prompt string.`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: "gemini-3-flash-preview",
+      contents: `Refine this scene into an Uncanny Realism prompt: ${selectionString}`,
+      config: {
+        systemInstruction,
+        temperature: 0.7,
+      },
+    });
+
+    return response.text || "Failed to generate prompt.";
+  } catch (error) {
+    console.error("AI Prompt Refinement Error:", error);
+    return "Error: Could not connect to AI. Check your connection or API key.";
+  }
+}
